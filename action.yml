@@ -33,6 +33,10 @@ inputs:
   registry-password:
     description: Password for the registry
     required: true
+  provenance:
+    description: Publish provenance attestation
+    default: "true"
+    required: false
 outputs: {}
 runs:
   using: "composite"
@@ -64,6 +68,7 @@ runs:
         registry: ${{ inputs.registry }}
 
     - name: Generate artifact attestation
+      if: ${{ inputs.provenance == 'true' }}
       uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 #v4.1.0
       with:
         subject-name: ${{ inputs.registry }}/${{ steps.build-image.outputs.image }}
