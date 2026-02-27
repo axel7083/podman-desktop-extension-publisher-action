@@ -1,0 +1,71 @@
+name: Podman Desktop Extension Publisher
+description: GitHub Action to publish Podman Desktop Extension to registry
+branding:
+  icon: package
+  color: purple
+inputs:
+  registry:
+    description: Registry to publish the extension
+    default: ghcr.io
+    required: false
+  image:
+    description: Image name (E.g. foo)
+    default: ${{ github.repository }}
+    required: false
+  context:
+    description: 'Path of the directory to use as context (default: .)'
+    required: false
+    default: '.'
+  containerfile:
+    description: 'Containerfile path'
+    required: false
+    default: './Containerfile'
+  tags:
+    description: The tags of the image to build. For multiple tags, separate by whitespace. For example, "latest v1".
+    default: |
+      next
+      ${{ github.sha }}
+    required: false
+  registry-username:
+    description: Username for the registry
+    default: ${{ github.repository_owner }}
+    required: false
+  registry-password:
+    description: Password for the registry
+    required: true
+outputs: {}
+runs:
+  using: "composite"
+  steps:
+    - name: Log in to ${{ inputs.registry }}
+      uses: redhat-actions/podman-login@4934294ad0449894bcd1e9f191899d7292469603 #v1.7
+      with:
+        username: ${{ inputs.registry-username }}
+        password: ${{ inputs.registry-password }}
+        registry: ${{ inputs.registry }}
+
+    - name: Build Image
+      id: build-image
+      uses: redhat-actions/buildah-build@7a95fa7ee0f02d552a32753e7414641a04307056 #v2.13
+      with:
+        image: ${{ inputs.image }}
+        tags: ${{ inputs.tags }}
+        containerfiles: ${{ inputs.containerfile }}
+        context: ${{ inputs.context }}
+        extra-args: |
+          --squash
+
+    - name: Push Image
+      id: push-to-registry
+      uses: redhat-actions/push-to-registry@5ed88d269cf581ea9ef6dd6806d01562096bee9c #v2.8
+      with:
+        image: ${{ steps.build-image.outputs.image }}
+        tags: ${{ steps.build-image.outputs.tags }}
+        registry: ${{ inputs.registry }}
+
+    - name: Generate artifact attestation
+      uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 #v4.1.0
+      with:
+        subject-name: ${{ inputs.registry }}/${{ steps.build-image.outputs.image }}
+        subject-digest: ${{ steps.push-to-registry.outputs.digest }}
+        push-to-registry: true
